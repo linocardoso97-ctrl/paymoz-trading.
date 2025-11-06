@@ -1,0 +1,75 @@
+# Clonar repositório
+git clone https://github.com/SEU_USUARIO/paymoz-trading.git
+cd paymoz-trading
+
+# Criar pastas do projeto
+mkdir backend frontend
+
+cd backend
+npm init -y
+npm install express socket.io cors body-parser helmet
+
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const cors = require('cors');
+const bodyParser = require('body-parser');
+const helmet = require('helmet');
+
+const app = express();
+app.use(cors());
+app.use(helmet());
+app.use(bodyParser.json());
+
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: "*" } });
+
+let price = 60000;
+setInterval(() => {
+  price *= 1 + (Math.random()-0.5)*0.002;
+  const candle = {
+    time: Math.floor(Date.now()/1000),
+    open: price,
+    high: price*1.001,
+    low: price*0.999,
+    close: price
+  };
+  io.emit('candle', candle);
+}, 500);
+
+server.listen(3000, () => console.log('Backend running on 3000'));
+
+cd ../frontend
+npx create-react-app .
+npm install lightweight-charts
+
+import React, { useEffect, useRef, useState } from 'react';
+import { createChart } from 'lightweight-charts';
+
+export default function Chart() {
+  const chartRef = useRef();
+  const [socket] = useState(new WebSocket('wss://SEU_BACKEND_URL'));
+  const candleSeriesRef = useRef();
+
+  useEffect(()=>{
+    const chart = createChart(chartRef.current,{width: chartRef.current.clientWidth,height:500});
+    candleSeriesRef.current = chart.addCandlestickSeries();
+
+    socket.onmessage = (evt) => {
+      const candle = JSON.parse(evt.data);
+      candleSeriesRef.current.update(candle);
+    };
+  }, [socket]);
+
+  return <div ref={chartRef}></div>;
+}
+
+import Chart from './components/Chart';
+function App() {
+  return <div><h1>PAYMOZ TradingView</h1><Chart /></div>;
+}
+export default App;
+
+git add .
+git commit -m "Projeto inicial PAYMOZ TradingView"
+git push origin main
